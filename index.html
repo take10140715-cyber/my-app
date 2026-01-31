@@ -52,6 +52,17 @@
             100% { transform: scale(0); opacity: 0; }
         }
 
+        @keyframes pulse-reveal {
+            0%, 100% { opacity: 0.3; transform: translate(-50%, -50%) scale(1); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+        }
+        
+        @keyframes equalizer {
+            0% { height: 20%; }
+            50% { height: 100%; }
+            100% { height: 20%; }
+        }
+
         .shake-screen { animation: shake 0.5s; }
         .flash-screen-fail { animation: flash-red 0.5s; }
         .flash-screen-success { animation: flash-blue 0.5s; }
@@ -141,6 +152,13 @@
             animation: shake 0.5s;
         }
 
+        .chair-reveal-trap {
+            background: rgba(220, 38, 38, 0.3) !important;
+            border: 2px dashed #ef4444 !important;
+            color: #fca5a5 !important;
+            animation: pulse-reveal 1s infinite;
+        }
+
         /* スコアボードテーブル */
         .score-table {
             border-collapse: collapse;
@@ -204,6 +222,36 @@
             background: linear-gradient(to bottom, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.8) 80%, transparent 100%);
             pointer-events: none;
         }
+
+        /* モード選択ボタンのスタイル */
+        .mode-btn {
+            position: relative;
+            overflow: hidden;
+        }
+        .mode-btn::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(45deg, transparent 5%, rgba(255,255,255,0.1) 50%, transparent 95%);
+            transform: translateX(-100%);
+            transition: transform 0.5s;
+        }
+        .mode-btn:hover::before {
+            transform: translateX(100%);
+        }
+
+        /* BGMインジケータ */
+        .bgm-bar {
+            width: 3px;
+            background-color: #10b981;
+            margin: 0 1px;
+            border-radius: 1px;
+        }
+        .bgm-active .bgm-bar {
+            animation: equalizer 0.5s infinite ease-in-out;
+        }
+        .bgm-active .bgm-bar:nth-child(2) { animation-delay: 0.1s; }
+        .bgm-active .bgm-bar:nth-child(3) { animation-delay: 0.3s; }
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col overflow-hidden bg-black" id="main-body">
@@ -217,7 +265,7 @@
             <div class="flex flex-col items-start w-1/4 pt-1" id="p1-score-box">
                 <div class="flex items-center gap-1">
                     <div class="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_10px_#3b82f6]"></div>
-                    <span class="text-[10px] text-blue-300 tracking-wider font-bold">先攻</span>
+                    <span id="name-p1" class="text-[10px] text-blue-300 tracking-wider font-bold">先攻</span>
                 </div>
                 <div class="flex flex-col items-start">
                     <span id="score-p1" class="text-3xl font-bold text-blue-500 num-font leading-none drop-shadow-lg">0</span>
@@ -231,20 +279,33 @@
                     <span class="text-[10px] text-yellow-500 font-bold block text-center">40点 / 3OUT</span>
                 </div>
                 
-                <!-- 操作ボタン群（onclick属性を追加して確実に実行） -->
+                <!-- 操作ボタン群 -->
                 <div class="flex gap-4 justify-center">
-                    <button id="score-btn" onclick="showScoreboard()" class="clickable-btn flex flex-col items-center justify-center group">
+                    <button id="score-btn" onclick="showScoreboard()" class="clickable-btn flex flex-col items-center justify-center group w-10">
                         <div class="w-10 h-10 rounded-full bg-indigo-900/90 border border-indigo-500 flex items-center justify-center shadow-lg group-active:scale-95 transition-transform">
                             <span class="text-lg">📊</span>
                         </div>
                         <span class="text-[9px] text-indigo-200 mt-1 font-bold">SCORE</span>
                     </button>
                     
-                    <button id="reset-btn" onclick="handleResetClick()" class="clickable-btn flex flex-col items-center justify-center group">
+                    <button id="reset-btn" onclick="handleResetClick()" class="clickable-btn flex flex-col items-center justify-center group w-10">
                         <div class="w-10 h-10 rounded-full bg-gray-800/90 border border-gray-500 flex items-center justify-center shadow-lg group-active:scale-95 transition-transform hover:bg-red-900/80 hover:border-red-500">
                             <span class="text-lg">↺</span>
                         </div>
                         <span class="text-[9px] text-gray-300 mt-1 font-bold group-hover:text-red-400">RESET</span>
+                    </button>
+
+                    <!-- BGMボタン -->
+                    <button id="bgm-btn" onclick="toggleBGM()" class="clickable-btn flex flex-col items-center justify-center group w-10">
+                        <div id="bgm-icon-box" class="w-10 h-10 rounded-full bg-gray-800/90 border border-gray-500 flex items-center justify-center shadow-lg group-active:scale-95 transition-transform overflow-hidden">
+                            <span id="bgm-icon" class="text-sm">♪</span>
+                            <div id="bgm-visualizer" class="hidden h-4 items-end justify-center gap-[2px]">
+                                <div class="bgm-bar h-full"></div>
+                                <div class="bgm-bar h-full"></div>
+                                <div class="bgm-bar h-full"></div>
+                            </div>
+                        </div>
+                        <span class="text-[9px] text-gray-300 mt-1 font-bold">BGM</span>
                     </button>
                 </div>
             </div>
@@ -252,7 +313,7 @@
             <!-- P2 Score -->
             <div class="flex flex-col items-end w-1/4 pt-1" id="p2-score-box">
                 <div class="flex items-center gap-1">
-                    <span class="text-[10px] text-red-300 tracking-wider font-bold">後攻</span>
+                    <span id="name-p2" class="text-[10px] text-red-300 tracking-wider font-bold">後攻</span>
                     <div class="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_10px_#ef4444]"></div>
                 </div>
                 <div class="flex flex-col items-end">
@@ -305,6 +366,24 @@
         TIME 00:00
     </div>
 
+    <!-- モード選択モーダル -->
+    <div id="mode-select-modal" class="fixed inset-0 bg-black z-[120] flex flex-col items-center justify-center p-6 text-center">
+        <h1 class="text-4xl font-bold text-white mb-2 num-font tracking-widest text-shadow-glow">ELECTRIC CHAIR</h1>
+        <p class="text-gray-400 mb-10 text-sm">SELECT GAME MODE</p>
+        
+        <div class="flex flex-col gap-6 w-full max-w-xs">
+            <button onclick="startGameMode('pvc')" class="mode-btn clickable-btn w-full py-5 bg-gradient-to-r from-blue-900 to-blue-800 hover:from-blue-800 hover:to-blue-700 text-white font-bold rounded-xl border border-blue-500/50 shadow-[0_0_20px_rgba(37,99,235,0.3)] transition transform active:scale-95 group">
+                <span class="block text-xl tracking-widest mb-1">1 PLAYER</span>
+                <span class="text-xs text-blue-300 group-hover:text-white">vs CPU (RANDOM TURN)</span>
+            </button>
+            
+            <button onclick="startGameMode('pvp')" class="mode-btn clickable-btn w-full py-5 bg-gradient-to-r from-red-900 to-red-800 hover:from-red-800 hover:to-red-700 text-white font-bold rounded-xl border border-red-500/50 shadow-[0_0_20px_rgba(220,38,38,0.3)] transition transform active:scale-95 group">
+                <span class="block text-xl tracking-widest mb-1">2 PLAYERS</span>
+                <span class="text-xs text-red-300 group-hover:text-white">vs FRIEND</span>
+            </button>
+        </div>
+    </div>
+
     <!-- リセット確認モーダル -->
     <div id="reset-confirm-modal" class="fixed inset-0 bg-black/90 z-[110] flex flex-col items-center justify-center p-6 text-center hidden" onclick="closeResetConfirm(event)">
         <div class="bg-gray-900 border border-red-900/50 p-6 rounded-xl shadow-2xl max-w-sm w-full relative" onclick="event.stopPropagation()">
@@ -312,23 +391,22 @@
                 <span class="text-2xl">⚠</span> WARNING
             </h3>
             <p class="text-gray-300 mb-8 text-sm leading-relaxed">
-                現在のゲーム進行が失われます。<br>
-                初期状態に戻してよろしいですか？
+                現在のゲームを終了して<br>タイトル画面に戻りますか？
             </p>
             
             <div class="flex gap-4 justify-center">
                 <button onclick="executeReset()" class="clickable-btn w-1/2 py-3 bg-red-900/80 hover:bg-red-800 text-red-100 font-bold rounded shadow border border-red-700 transition">
-                    リセット
+                    OK
                 </button>
                 <button onclick="closeResetConfirm()" class="clickable-btn w-1/2 py-3 bg-gray-700 hover:bg-gray-600 text-white font-bold rounded shadow border border-gray-500 transition">
-                    キャンセル
+                    CANCEL
                 </button>
             </div>
         </div>
     </div>
 
     <!-- オーバーレイ（端末渡し用） -->
-    <div id="overlay" class="fixed inset-0 bg-black/95 z-[90] flex flex-col items-center justify-center p-6 text-center hidden">
+    <div id="overlay" class="fixed inset-0 bg-black z-[90] flex flex-col items-center justify-center p-6 text-center hidden">
         <div class="mb-8 relative">
             <div class="absolute inset-0 bg-indigo-500 blur-xl opacity-20 rounded-full"></div>
             <svg class="w-20 h-20 text-indigo-400 relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
@@ -341,33 +419,25 @@
         </button>
     </div>
 
-    <!-- スコアボードモーダル（ゲーム中確認用） -->
+    <!-- スコアボードモーダル -->
     <div id="scoreboard-modal" class="fixed inset-0 bg-black/90 z-[95] flex flex-col items-center justify-center p-4 hidden" onclick="closeScoreboard(event)">
         <div class="w-full max-w-2xl bg-gray-900 border border-gray-700 rounded-lg p-4 shadow-2xl relative" onclick="event.stopPropagation()">
             <h3 class="text-yellow-400 font-bold text-center mb-4 num-font tracking-widest text-xl">SCOREBOARD</h3>
             <button id="close-score-btn" onclick="closeScoreboard()" class="clickable-btn absolute top-2 right-4 text-gray-400 hover:text-white text-2xl">&times;</button>
-            
-            <div class="overflow-x-auto" id="scoreboard-container">
-                <!-- テーブルはJSで描画 -->
-            </div>
+            <div class="overflow-x-auto" id="scoreboard-container"></div>
             <p class="text-center text-gray-500 text-xs mt-4">※ Xはアウト(0点)、数字は獲得ポイント</p>
         </div>
     </div>
 
-    <!-- 結果モーダル（ゲーム終了時） -->
+    <!-- 結果モーダル -->
     <div id="result-modal" class="fixed inset-0 bg-black/95 z-[100] flex flex-col items-center justify-center p-6 text-center hidden overflow-y-auto">
         <h2 class="text-4xl font-bold text-yellow-400 mb-2 num-font neon-text-blue">WINNER</h2>
         <div class="w-full max-w-sm h-px bg-gray-700 my-4"></div>
         <p id="winner-name" class="text-3xl text-white font-bold mb-2 tracking-widest">PLAYER 1</p>
         <p id="win-reason" class="text-sm text-yellow-600 font-bold mb-6">SCORE LIMIT REACHED</p>
-        
-        <!-- 結果画面にスコアボードを表示 -->
-        <div class="w-full max-w-2xl mb-8 overflow-x-auto border border-gray-700 rounded-lg p-2 bg-gray-900" id="result-scoreboard-container">
-            <!-- テーブルはJSで複製 -->
-        </div>
-
-        <button id="replay-btn" onclick="handleReplayClick()" class="clickable-btn px-10 py-4 bg-white text-black font-bold rounded-full hover:bg-gray-200 transition shadow-[0_0_20px_rgba(255,255,255,0.3)] relative active:scale-95">
-            もう一度遊ぶ
+        <div class="w-full max-w-2xl mb-8 overflow-x-auto border border-gray-700 rounded-lg p-2 bg-gray-900" id="result-scoreboard-container"></div>
+        <button id="replay-btn" onclick="showModeSelect()" class="clickable-btn px-10 py-4 bg-white text-black font-bold rounded-full hover:bg-gray-200 transition shadow-[0_0_20px_rgba(255,255,255,0.3)] relative active:scale-95">
+            タイトルへ戻る
         </button>
     </div>
 
@@ -389,12 +459,13 @@
 
         /* 状態変数 */
         let players = {
-            p1: { name: '先攻 (青)', score: 0, shocks: 0, color: 'blue', historyId: 'history-p1', scoresPerRound: [] },
-            p2: { name: '後攻 (赤)', score: 0, shocks: 0, color: 'red', historyId: 'history-p2', scoresPerRound: [] }
+            p1: { name: 'P1', score: 0, shocks: 0, color: 'blue', historyId: 'history-p1', scoresPerRound: [], isCpu: false },
+            p2: { name: 'P2', score: 0, shocks: 0, color: 'red', historyId: 'history-p2', scoresPerRound: [], isCpu: false }
         };
 
         let gameData = {
             state: STATE.INIT,
+            mode: 'pvp', // 'pvp' or 'pvc'
             setter: 'p1',
             challenger: 'p2',
             trapChair: null,
@@ -432,40 +503,217 @@
             scoreboardContainer: document.getElementById('scoreboard-container'),
             resultScoreboardContainer: document.getElementById('result-scoreboard-container'),
             timerDisplay: document.getElementById('timer-display'),
-            resetModal: document.getElementById('reset-confirm-modal')
+            resetModal: document.getElementById('reset-confirm-modal'),
+            modeSelectModal: document.getElementById('mode-select-modal'),
+            nameP1: document.getElementById('name-p1'),
+            nameP2: document.getElementById('name-p2'),
+            bgmIconBox: document.getElementById('bgm-icon-box'),
+            bgmIcon: document.getElementById('bgm-icon'),
+            bgmVisualizer: document.getElementById('bgm-visualizer')
         };
 
-        /* 音響 */
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        function playTone(freq, type, duration, vol=0.1) {
-            try {
-                if (audioCtx.state === 'suspended') audioCtx.resume();
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
+        /* AudioSystem (SE & BGM) */
+        class AudioSystem {
+            constructor() {
+                this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                this.isBgmOn = true; // デフォルトでONに設定
+                this.bgmTimer = null;
+                this.bgmStep = 0;
+            }
+
+            // AudioContextを再開（ユーザー操作必須）
+            resume() {
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // SE: 単発音再生
+            playTone(freq, type, duration, vol=0.1) {
+                if (this.ctx.state === 'suspended') return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
                 osc.type = type;
-                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
                 osc.connect(gain);
-                gain.connect(audioCtx.destination);
+                gain.connect(this.ctx.destination);
                 osc.start();
-                osc.stop(audioCtx.currentTime + duration);
-            } catch(e) { console.error(e); }
+                osc.stop(this.ctx.currentTime + duration);
+            }
+
+            click() { this.playTone(1200, 'sine', 0.05, 0.05); }
+            select() { this.playTone(800, 'square', 0.1, 0.05); }
+            lock() { this.playTone(600, 'sawtooth', 0.2, 0.1); }
+            shock() { 
+                this.playTone(100, 'sawtooth', 0.8, 0.5);
+                this.playTone(130, 'square', 0.8, 0.5);
+                this.playTone(80, 'sawtooth', 0.8, 0.5);
+            }
+            
+            // セーフ音（ピンポン！）
+            safe() {
+                // ピン - 音量を0.2 -> 0.6へ変更
+                this.playTone(660, 'sine', 0.2, 0.6);
+                // ポン - 音量を0.2 -> 0.6へ変更
+                setTimeout(() => this.playTone(523, 'sine', 0.4, 0.6), 150);
+            }
+            
+            win() {
+                this.playTone(440, 'sine', 0.2);
+                setTimeout(() => this.playTone(554, 'sine', 0.2), 100);
+                setTimeout(() => this.playTone(659, 'sine', 0.4), 200);
+                setTimeout(() => this.playTone(880, 'square', 0.6), 400);
+            }
+
+            // BGM: ループ再生
+            toggleBgm() {
+                this.isBgmOn = !this.isBgmOn;
+                this.resume();
+                
+                if (this.isBgmOn) {
+                    this.startBgmLoop();
+                    updateBgmUI(true);
+                } else {
+                    this.stopBgmLoop();
+                    updateBgmUI(false);
+                }
+            }
+            
+            startBgmLoop() {
+                if (this.bgmTimer) clearInterval(this.bgmTimer);
+                this.bgmStep = 0;
+                // BPM 120程度, 16分音符 = 125ms
+                this.bgmTimer = setInterval(() => this.bgmTick(), 125); 
+            }
+
+            stopBgmLoop() {
+                if (this.bgmTimer) clearInterval(this.bgmTimer);
+                this.bgmTimer = null;
+            }
+
+            bgmTick() {
+                if (this.ctx.state === 'suspended') return;
+                
+                const step = this.bgmStep % 32;
+                
+                // Beat (Kick風) - 4拍打ち
+                // 可聴域を意識して周波数を高めに設定
+                if (step % 4 === 0) {
+                    this.playPercussion(150, 0.01, 0.15, 0.3); 
+                }
+                
+                // Hi-hat風 (裏拍)
+                if (step % 2 !== 0) {
+                    this.playNoise(0.05, 0.08); 
+                }
+
+                // Bassline - スマホでも聞こえるように倍音の多いsawtoothを使用
+                if (step === 0 || step === 16) {
+                    this.playBass(110, 0.4); // A2 (110Hz)
+                } else if (step === 8 || step === 24) {
+                    this.playBass(116, 0.4); // Bb2 (116Hz)
+                }
+
+                // Sequence (ピコピコ) - 緊張感を出す不規則な音
+                // 高音域で鳴らすことで聞こえやすくする
+                if (step % 4 === 2 && Math.random() < 0.6) {
+                    const freq = [880, 1046, 1318, 1760][Math.floor(Math.random()*4)];
+                    this.playTone(freq, 'square', 0.08, 0.05);
+                }
+
+                this.bgmStep++;
+            }
+
+            playPercussion(freq, attack, decay, vol) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle'; // sineより聞こえやすい
+                
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + decay);
+                
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(vol, this.ctx.currentTime + attack);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + decay);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + decay);
+            }
+
+            playBass(freq, duration) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth'; // 倍音が豊かで聞こえやすい
+                
+                // Lowpass Filter (少し開き気味に)
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(800, this.ctx.currentTime);
+
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + duration);
+                
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+            
+            playNoise(duration, vol) {
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const gain = this.ctx.createGain();
+                
+                // Highpass
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.value = 3000;
+
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+            }
+        }
+
+        const audio = new AudioSystem();
+
+        function updateBgmUI(isOn) {
+            if (isOn) {
+                els.bgmIconBox.classList.remove('border-gray-500');
+                els.bgmIconBox.classList.add('border-green-500', 'bg-green-900/40', 'bgm-active');
+                els.bgmIcon.classList.add('hidden');
+                els.bgmVisualizer.classList.remove('hidden');
+                els.bgmVisualizer.classList.add('flex');
+            } else {
+                els.bgmIconBox.classList.add('border-gray-500');
+                els.bgmIconBox.classList.remove('border-green-500', 'bg-green-900/40', 'bgm-active');
+                els.bgmIcon.classList.remove('hidden');
+                els.bgmVisualizer.classList.add('hidden');
+                els.bgmVisualizer.classList.remove('flex');
+            }
         }
         
-        function sfxClick() { playTone(1200, 'sine', 0.05, 0.05); }
-        function sfxSelect() { playTone(800, 'square', 0.1, 0.05); }
-        function sfxLock() { playTone(600, 'sawtooth', 0.2, 0.1); }
-        function sfxShock() { 
-            playTone(100, 'sawtooth', 0.8, 0.5);
-            playTone(130, 'square', 0.8, 0.5);
-            playTone(80, 'sawtooth', 0.8, 0.5);
-        }
-        function sfxWin() {
-            playTone(440, 'sine', 0.2);
-            setTimeout(() => playTone(554, 'sine', 0.2), 100);
-            setTimeout(() => playTone(659, 'sine', 0.4), 200);
-        }
+        window.toggleBGM = function() {
+            audio.click();
+            audio.toggleBgm();
+        };
 
         function setGameTimeout(callback, delay) {
             const id = setTimeout(() => {
@@ -505,37 +753,67 @@
             els.timerDisplay.textContent = `TIME ${minutes}:${seconds}`;
         }
 
-        /* 初期化 */
-        function init() {
-            startNewGame();
-        }
+        /* 初期化・フロー制御 */
+        window.startGameMode = function(mode) {
+            audio.click();
+            audio.resume(); // オーディオコンテキストの有効化
+            
+            gameData.mode = mode;
+            els.modeSelectModal.classList.add('hidden');
+            
+            // プレイヤー設定
+            if (mode === 'pvc') {
+                players.p1.name = 'YOU';
+                players.p1.isCpu = false;
+                players.p2.name = 'CPU';
+                players.p2.isCpu = true;
+            } else {
+                players.p1.name = 'P1';
+                players.p1.isCpu = false;
+                players.p2.name = 'P2';
+                players.p2.isCpu = false;
+            }
 
-        /* ユーザー操作ハンドラ（グローバル） */
+            els.nameP1.textContent = players.p1.name;
+            els.nameP2.textContent = players.p2.name;
+            
+            // BGMアイコンの見た目をONにする
+            updateBgmUI(true);
+            // 実際の再生はstartNewGame内で開始される
+
+            startNewGame();
+        };
+
+        window.showModeSelect = function() {
+            els.modeSelectModal.classList.remove('hidden');
+            els.resultModal.classList.add('hidden');
+            els.resetModal.classList.add('hidden');
+            clearAllTimers();
+            stopGameTimer();
+            
+            // タイトルに戻ったらBGMは止める
+            if(audio.isBgmOn) audio.stopBgmLoop();
+        };
+
         window.handleResetClick = function() {
-            sfxClick();
-            // カスタムモーダルを表示
+            audio.click();
             els.resetModal.classList.remove('hidden');
         };
         
         window.closeResetConfirm = function(e) {
             if (e && e.stopPropagation) e.stopPropagation();
-            sfxClick();
+            audio.click();
             els.resetModal.classList.add('hidden');
         };
 
         window.executeReset = function() {
-            sfxClick();
+            audio.click();
             els.resetModal.classList.add('hidden');
-            startNewGame();
-        };
-
-        window.handleReplayClick = function() {
-            sfxClick();
-            startNewGame();
+            showModeSelect();
         };
 
         window.handleOverlayClick = function() {
-            sfxClick();
+            audio.click();
             els.overlay.classList.add('hidden');
 
             if (!gameData.isTimerRunning) {
@@ -549,19 +827,15 @@
             }
         };
 
-        // 完全リセット処理
         function startNewGame() {
             clearAllTimers();
             stopGameTimer();
-
             els.body.classList.remove('flash-screen-fail', 'flash-screen-success', 'shake-screen');
             els.circle.style.pointerEvents = 'auto';
-
             els.resultModal.classList.add('hidden');
             els.overlay.classList.add('hidden');
             els.scoreboardModal.classList.add('hidden');
             els.resetModal.classList.add('hidden');
-            
             els.historyP1.innerHTML = '';
             els.historyP2.innerHTML = '';
             els.timerDisplay.textContent = "TIME 00:00";
@@ -569,24 +843,32 @@
             resetGameData();
             createChairs();
             updateScoreBoard();
-            startGame();
+            
+            // BGM再開 (ONになっていれば)
+            if (audio.isBgmOn) audio.startBgmLoop();
+            
+            // 全モード共通でランダム先攻後攻
+            if (Math.random() > 0.5) {
+                [gameData.setter, gameData.challenger] = ['p1', 'p2'];
+            } else {
+                [gameData.setter, gameData.challenger] = ['p2', 'p1'];
+            }
+            
+            startTurn();
         }
 
         function resetGameData() {
             players.p1.score = 0;
             players.p1.shocks = 0;
             players.p1.scoresPerRound = [];
-            
             players.p2.score = 0;
             players.p2.shocks = 0;
             players.p2.scoresPerRound = [];
-
+            
             gameData.state = STATE.INIT;
             gameData.usedChairs = [];
             gameData.trapChair = null;
             gameData.currentRound = 1;
-            gameData.setter = 'p1';
-            gameData.challenger = 'p2';
             gameData.isTimerRunning = false;
         }
 
@@ -610,20 +892,26 @@
             }
         }
 
-        /* ゲーム進行 */
-        function startGame() {
-            if (Math.random() > 0.5) {
-                [gameData.setter, gameData.challenger] = ['p1', 'p2'];
-            } else {
-                [gameData.setter, gameData.challenger] = ['p2', 'p1'];
-            }
-            startTurn();
-        }
-
+        /* ゲーム進行ロジック */
         function startTurn() {
             els.circle.style.pointerEvents = 'auto';
             if (checkEndGame()) return;
 
+            // CPU戦でプレイヤーが仕掛け人の場合、即座に設定フェーズへ（オーバーレイなし）
+            if (gameData.mode === 'pvc' && players[gameData.setter].isCpu === false) {
+                 if (!gameData.isTimerRunning) startGameTimer(); // 初回用
+                 enterSettingPhase();
+                 return;
+            }
+
+            // CPU戦でCPUが仕掛け人の場合、専用フローへ
+            if (gameData.mode === 'pvc' && players[gameData.setter].isCpu === true) {
+                if (!gameData.isTimerRunning) startGameTimer(); // 初回用
+                executeCpuSetter();
+                return;
+            }
+
+            // PvPモード
             showOverlay(
                 `${players[gameData.setter].name}の番`,
                 "「仕掛け人」です。\n電流を流す椅子を決めてください。",
@@ -632,31 +920,22 @@
         }
 
         function checkEndGame() {
-            if (players.p1.score >= CONFIG.WIN_SCORE) {
-                endGame('p1', 'SCORE LIMIT REACHED');
-                return true;
-            }
-            if (players.p2.score >= CONFIG.WIN_SCORE) {
-                endGame('p2', 'SCORE LIMIT REACHED');
-                return true;
-            }
-            if (players.p1.shocks >= CONFIG.LOSE_STRIKES) {
-                endGame('p2', 'PLAYER 1 STRUCK OUT'); 
-                return true;
-            }
-            if (players.p2.shocks >= CONFIG.LOSE_STRIKES) {
-                endGame('p1', 'PLAYER 2 STRUCK OUT'); 
-                return true;
-            }
-            if (gameData.usedChairs.length === CONFIG.CHAIR_COUNT) {
-                if (players.p1.score > players.p2.score) endGame('p1', 'TIME UP - HIGH SCORE');
-                else if (players.p2.score > players.p1.score) endGame('p2', 'TIME UP - HIGH SCORE');
+            if (players.p1.score >= CONFIG.WIN_SCORE) { endGame('p1', 'SCORE LIMIT REACHED'); return true; }
+            if (players.p2.score >= CONFIG.WIN_SCORE) { endGame('p2', 'SCORE LIMIT REACHED'); return true; }
+            if (players.p1.shocks >= CONFIG.LOSE_STRIKES) { endGame('p2', 'PLAYER 1 OUT'); return true; }
+            if (players.p2.shocks >= CONFIG.LOSE_STRIKES) { endGame('p1', 'PLAYER 2 OUT'); return true; }
+            
+            // 変更点: 残り1個になったら終了 (12 - 1 = 11個使われたら終了)
+            if (gameData.usedChairs.length >= CONFIG.CHAIR_COUNT - 1) {
+                if (players.p1.score > players.p2.score) endGame('p1', 'GAME CLEAR');
+                else if (players.p2.score > players.p1.score) endGame('p2', 'GAME CLEAR');
                 else endGame('draw', 'DRAW');
                 return true;
             }
             return false;
         }
 
+        /* フェーズ管理 */
         function enterSettingPhase() {
             gameData.state = STATE.SETTING;
             gameData.trapChair = null;
@@ -673,9 +952,44 @@
             els.mainBtn.onclick = confirmTrap;
         }
 
+        function executeCpuSetter() {
+            gameData.state = STATE.SETTING;
+            gameData.trapChair = null;
+            resetChairVisuals();
+            
+            els.circle.style.pointerEvents = 'none'; // 操作ブロック
+            els.phaseLabel.textContent = "CPU (仕掛け中)";
+            els.phaseLabel.className = "text-xs font-bold mb-1 text-red-500";
+            els.mainStatus.textContent = "THINKING...";
+            els.mainStatus.className = "text-xl font-bold text-gray-400 mb-2 animate-pulse";
+            els.subInstruction.textContent = "CPUが配置を考えています...";
+            els.mainBtn.className = "w-full max-w-sm py-4 bg-gray-900 text-gray-600 font-bold rounded-full border border-gray-800";
+            els.mainBtn.textContent = "WAIT...";
+
+            setGameTimeout(() => {
+                // CPUが罠を決定
+                const available = getAvailableChairs();
+                const random = available[Math.floor(Math.random() * available.length)];
+                gameData.trapChair = random;
+                
+                // プレイヤーの挑戦フェーズへ移行（オーバーレイなし）
+                enterChallengingPhase();
+            }, 1500);
+        }
+
         function confirmTrap() {
             if (!gameData.trapChair) return;
-            sfxLock();
+            audio.lock();
+            
+            resetChairVisuals(); // 即座に隠す
+
+            // CPU戦なら、即座にCPUの挑戦へ
+            if (gameData.mode === 'pvc' && players[gameData.challenger].isCpu === true) {
+                executeCpuChallenger();
+                return;
+            }
+
+            // PvP
             showOverlay(
                 `${players[gameData.challenger].name}の番`,
                 "「挑戦者」です。\n座る椅子を選んでください。",
@@ -685,7 +999,7 @@
 
         function enterChallengingPhase() {
             gameData.state = STATE.CHALLENGING;
-            resetChairVisuals();
+            resetChairVisuals(); // 念のため再リセット
             els.phaseLabel.textContent = "挑戦者";
             els.phaseLabel.className = `text-xs font-bold mb-1 text-${players[gameData.challenger].color}-500`;
             els.mainStatus.textContent = "椅子選択";
@@ -695,6 +1009,29 @@
             els.mainBtn.textContent = "座る椅子を選んでください";
             els.mainBtn.className = "clickable-btn w-full max-w-sm py-4 bg-gray-900 text-gray-500 font-bold rounded-full border border-gray-800 transition-all";
             els.mainBtn.onclick = null;
+            els.circle.style.pointerEvents = 'auto'; // 操作許可
+        }
+
+        function executeCpuChallenger() {
+            gameData.state = STATE.CHALLENGING;
+            resetChairVisuals();
+            els.circle.style.pointerEvents = 'none';
+
+            els.phaseLabel.textContent = "CPU (挑戦中)";
+            els.phaseLabel.className = "text-xs font-bold mb-1 text-red-500";
+            els.mainStatus.textContent = "CHOOSING...";
+            els.mainStatus.className = "text-xl font-bold text-white mb-2 neon-text-blue animate-pulse";
+            els.subInstruction.textContent = "CPUが選択中...";
+            els.mainBtn.textContent = "WAIT...";
+
+            setGameTimeout(() => {
+                const available = getAvailableChairs();
+                const choice = available[Math.floor(Math.random() * available.length)];
+                
+                // 視覚的エフェクト（擬似クリック）
+                const btn = document.querySelector(`button[data-num="${choice}"]`);
+                if (btn) resolveChallenge(choice, btn);
+            }, 1500);
         }
 
         function handleChairClick(num) {
@@ -712,7 +1049,7 @@
                 
                 els.mainBtn.disabled = false;
                 els.mainBtn.className = "clickable-btn w-full max-w-sm py-4 bg-red-600 hover:bg-red-500 text-white font-bold rounded-full border border-red-400 shadow-[0_0_15px_rgba(239,68,68,0.5)] transition-all cursor-pointer";
-                sfxSelect();
+                audio.select();
             } else if (gameData.state === STATE.CHALLENGING) {
                 resolveChallenge(num, btn);
             }
@@ -729,7 +1066,7 @@
         }
 
         function triggerShock(num, btn) {
-            sfxShock();
+            audio.shock();
             els.body.classList.add('flash-screen-fail', 'shake-screen');
             btn.classList.remove('chair-default');
             btn.classList.add('chair-fail');
@@ -754,13 +1091,25 @@
         }
 
         function triggerSuccess(num, btn) {
-            sfxWin();
+            // セーフ音（ピンポン！）に変更
+            audio.safe();
+            
             els.body.classList.add('flash-screen-success');
             btn.classList.remove('chair-default');
             btn.classList.add('chair-success');
             els.mainStatus.textContent = "セーフ！";
             els.mainStatus.className = "text-3xl font-bold text-blue-400 neon-text-blue";
             
+            // ★答え合わせ機能: CPUが仕掛け人だった場合、トラップの場所を表示
+            if (gameData.mode === 'pvc' && players[gameData.setter].isCpu) {
+                const trapBtn = document.querySelector(`button[data-num="${gameData.trapChair}"]`);
+                if (trapBtn) {
+                    trapBtn.classList.add('chair-reveal-trap');
+                    els.subInstruction.textContent = `TRAP WAS #${gameData.trapChair}`;
+                    els.subInstruction.className = "text-xs text-red-400 font-bold mt-1 tracking-widest";
+                }
+            }
+
             addHistory(gameData.challenger, num, 'GET', num);
             players[gameData.challenger].score += num;
             players[gameData.challenger].scoresPerRound.push(num);
@@ -784,6 +1133,15 @@
                  gameData.currentRound++;
             }
             startTurn();
+        }
+
+        /* ユーティリティ */
+        function getAvailableChairs() {
+            const arr = [];
+            for (let i=1; i<=CONFIG.CHAIR_COUNT; i++) {
+                if (!gameData.usedChairs.includes(i)) arr.push(i);
+            }
+            return arr;
         }
 
         function showOverlay(title, desc, callback) {
@@ -810,10 +1168,8 @@
         function updateScoreBoard() {
             els.scoreP1.textContent = players.p1.score;
             els.scoreP2.textContent = players.p2.score;
-            
             updateStrikes('p1');
             updateStrikes('p2');
-
             if (gameData.state !== STATE.INIT && gameData.state !== STATE.GAME_OVER) {
                 const isP1Turn = (gameData.state === STATE.SETTING && gameData.setter === 'p1') || 
                                  (gameData.state === STATE.CHALLENGING && gameData.challenger === 'p1');
@@ -844,7 +1200,7 @@
                 btn.className = 'chair-btn chair-default num-font';
                 btn.style.transform = 'translate(-50%, -50%) scale(1)';
                 btn.style.display = 'flex';
-                btn.classList.remove('chair-selected-trap', 'chair-success', 'chair-fail', 'chair-remove');
+                btn.classList.remove('chair-selected-trap', 'chair-success', 'chair-fail', 'chair-remove', 'chair-reveal-trap');
                 btn.classList.add('chair-default');
             });
         }
@@ -852,57 +1208,47 @@
         function createScoreboardHTML() {
             let html = '<table class="score-table"><thead><tr><th class="name-col">TEAM</th>';
             const maxRounds = Math.max(players.p1.scoresPerRound.length, players.p2.scoresPerRound.length, gameData.currentRound);
-            
             for (let i = 0; i < maxRounds; i++) html += `<th>${i + 1}</th>`;
             html += '<th>R</th><th>O</th></tr></thead><tbody>';
 
             // P1
-            html += '<tr><td class="name-col text-blue-400">P1 (先攻)</td>';
+            html += `<tr><td class="name-col text-blue-400">${players.p1.name}</td>`;
             for (let i = 0; i < maxRounds; i++) {
                 const s = players.p1.scoresPerRound[i];
-                let val = '';
-                if (s === undefined) val = '';
-                else if (s === 0) val = 'X';
-                else val = s;
-                html += `<td>${val}</td>`;
+                html += `<td>${s === undefined ? '' : (s === 0 ? 'X' : s)}</td>`;
             }
             html += `<td class="total-col">${players.p1.score}</td><td class="total-col text-red-400">${players.p1.shocks}</td></tr>`;
 
             // P2
-            html += '<tr><td class="name-col text-red-400">P2 (後攻)</td>';
+            html += `<tr><td class="name-col text-red-400">${players.p2.name}</td>`;
             for (let i = 0; i < maxRounds; i++) {
                 const s = players.p2.scoresPerRound[i];
-                let val = '';
-                if (s === undefined) val = '';
-                else if (s === 0) val = 'X';
-                else val = s;
-                html += `<td>${val}</td>`;
+                html += `<td>${s === undefined ? '' : (s === 0 ? 'X' : s)}</td>`;
             }
             html += `<td class="total-col">${players.p2.score}</td><td class="total-col text-red-400">${players.p2.shocks}</td></tr>`;
-            
             html += '</tbody></table>';
             return html;
         }
 
         window.showScoreboard = function() {
-            sfxClick();
+            audio.click();
             els.scoreboardContainer.innerHTML = createScoreboardHTML();
             els.scoreboardModal.classList.remove('hidden');
         }
 
         window.closeScoreboard = function(e) {
             if (e && e.stopPropagation) e.stopPropagation();
-            sfxClick();
+            audio.click();
             els.scoreboardModal.classList.add('hidden');
         }
 
         function endGame(winnerKey, reason) {
             gameData.state = STATE.GAME_OVER;
             stopGameTimer();
+            if(audio.isBgmOn) audio.stopBgmLoop(); // 結果が出たらBGM停止
 
             let winnerName = "DRAW";
             let winnerColor = "text-white";
-            
             if (winnerKey === 'p1') {
                 winnerName = players.p1.name;
                 winnerColor = "text-blue-400";
@@ -910,19 +1256,17 @@
                 winnerName = players.p2.name;
                 winnerColor = "text-red-400";
             }
-
             const wNameEl = document.getElementById('winner-name');
             wNameEl.textContent = winnerName;
             wNameEl.className = `text-3xl font-bold mb-2 tracking-widest ${winnerColor}`;
-            
             document.getElementById('win-reason').textContent = reason;
             els.resultScoreboardContainer.innerHTML = createScoreboardHTML();
-            
             els.resultModal.classList.remove('hidden');
-            sfxWin();
+            audio.win();
         }
 
-        init();
+        // 初期表示
+        showModeSelect();
 
     </script>
 </body>
